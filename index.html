@@ -4150,6 +4150,14 @@ VIEWS.inventory=function(){
   const lowCount=all.filter(invLow).length;
   const totReceived=all.reduce((a,it)=>a+Number(it.received||0)*Number(it.unitPrice||0),0);
   const totIssued=all.reduce((a,it)=>a+Number(it.issued||0)*Number(it.unitPrice||0),0);
+  // dead / idle stock: items that still have a balance but have never been issued (capital sitting)
+  const idleItems=all.filter(it=>invBalance(it)>0 && Number(it.issued||0)<=0);
+  const idleVal=idleItems.reduce((a,it)=>a+invValue(it),0);
+  // stock value by category (on-hand value per category)
+  const catVal={}; all.forEach(it=>{ const c=it.category||"Other"; catVal[c]=(catVal[c]||0)+invValue(it); });
+  const fmtK=n=>{ n=Number(n||0); return n>=1e6?("$"+(n/1e6).toFixed(2)+"M"):(n>=1e3?("$"+(n/1e3).toFixed(1)+"K"):money(n)); };
+  const catRows=Object.entries(catVal).filter(([c,v])=>Math.abs(v)>0.5).sort((a,b)=>b[1]-a[1]).slice(0,5)
+    .map(([c,v])=>`<div style="display:flex;justify-content:space-between;gap:8px"><span class="muted">${esc(c)}</span><span class="strong" style="color:var(--chalk)">${fmtK(v)}</span></div>`).join("");
 
   const catTabs=["All"].concat(INV_CATS).map(c=>`<div class="fp ${INV_FILTER.cat===c?"on":""}" data-c="${c}">${c}</div>`).join("");
   const statusTabs=["All","Low"].map(s=>`<div class="fp ${INV_FILTER.status===s?"on":""}" data-s="${s}">${s==="Low"?"Low stock":"All"}</div>`).join("");
@@ -4253,8 +4261,8 @@ VIEWS.inventory=function(){
   $("#view").innerHTML=`
     <div class="kpis">
       <div class="kpi k-chalk"><div class="klab">Fabric on hand (yds)</div><div class="kval" style="font-size:23px">${num(Math.round(fabricYds))}</div><div class="ksub">${fabrics.length} fabric items</div></div>
-      <div class="kpi k-green"><div class="klab">Total received value</div><div class="kval" style="font-size:23px">${money(totReceived)}</div><div class="ksub">all goods-in</div></div>
-      <div class="kpi k-thread"><div class="klab">Total issued value</div><div class="kval" style="font-size:23px">${money(totIssued)}</div><div class="ksub">all goods-out</div></div>
+      <div class="kpi k-green"><div class="klab">Stock value by category</div><div style="margin-top:6px;font-size:12.5px;line-height:1.7">${catRows||'<span class="muted">—</span>'}</div></div>
+      <div class="kpi k-thread"><div class="klab">Dead / idle stock</div><div class="kval" style="font-size:23px">${money(idleVal)}</div><div class="ksub">${num(idleItems.length)} items · never issued</div></div>
       <div class="kpi"><div class="klab">Stock on hand</div><div class="kval" style="font-size:23px">${money(totalVal)}</div><div class="ksub">${all.length} items · ${lowCount} low</div></div>
     </div>
     <div class="toolbar"><div class="filterpills">${tabPills}</div></div>
